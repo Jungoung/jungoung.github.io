@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jungoung Kim · Remote Sensing &amp; GeoAI</title>
+  <meta name="description" content="Jungoung Kim is an undergraduate researcher in remote sensing at Chungbuk National University with interests in GeoAI, geospatial foundation models, and urban environments.">
+  <link rel="preload" href="assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="papers.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="city-render.js"></script>
+  <script defer src="city.js"></script>
+</head>
+<body id="home">
+<header class="wrap">
+  <a href="#home" class="mark" aria-label="Jungoung Kim">JK<span>.</span></a>
+  <nav aria-label="Profile">
+    <a href="#papers">Papers</a>
+    <a href="#research">Research</a>
+    <a href="#experience">Experience</a>
+    <a href="#contact">Contact</a>
+  </nav>
+  <button class="icon" id="theme" aria-label="Dark mode"><img src="assets/moon.svg" alt=""></button>
+</header>
+<main>
+  <div class="opening">
+    <div class="art">
+      <canvas aria-label="An animated, imaginary riverside city seen as a three-dimensional point cloud and from orbit."></canvas>
+      <button class="icon" id="motion" aria-label="Pause animation"><img src="assets/pause.svg" alt=""></button>
+    </div>
+    <section class="wrap intro">
+      <h1>Jungoung Kim</h1>
+      <p class="field">Remote Sensing &amp; GeoAI</p>
+      <p class="lead">I work in <button data-view="overhead" aria-pressed="false">remote sensing</button>, with broad interests in GeoAI, geospatial foundation models (GFMs), and <button data-view="city" aria-pressed="false">urban environments</button>.</p>
+      <p class="affiliation">Undergraduate researcher at <a href="https://gsel.xyz/people/">GSEL</a>, School of Civil Engineering, Chungbuk National University, advised by Prof. Hunsoo Song.</p>
+      <div class="social">
+        <a href="mailto:winwin304@chungbuk.ac.kr"><img src="assets/mail.svg" alt=""><span>Email</span></a>
+        <a href="https://scholar.google.com/citations?hl=en&amp;user=v_fX9sIAAAAJ"><img src="assets/scholar.svg" alt="">Google Scholar</a>
+        <a href="https://github.com/Jungoung"><img src="assets/github.svg" alt="">GitHub</a>
+      </div>
+    </section>
+    <section id="papers" class="wrap">
+      <h2>Papers</h2>
+      <div id="list"></div>
+    </section>
+  </div>
+  <div class="wrap record">
+    <section id="research">
+      <h2>Research interests</h2>
+      <p class="interests">GeoAI, geospatial foundation models, and urban remote sensing.</p>
+    </section>
+    <section id="experience">
+      <h2>Experience</h2>
+      <div class="entry">
+        <h3>Undergraduate Researcher</h3>
+        <span>Dec 2025 – Present</span>
+        <p><a href="https://gsel.xyz/" class="external">Geospatial Science and Engineering Lab</a><br><span>School of Civil Engineering, Chungbuk National University</span></p>
+      </div>
+    </section>
+    <section id="contact">
+      <h2>Contact</h2>
+      <div>
+        <div class="address"><a href="mailto:winwin304@chungbuk.ac.kr">winwin304@chungbuk.ac.kr</a>
+          <button class="icon" id="copy" aria-label="Copy email"><img src="assets/copy.svg" alt=""></button>
+        </div>
+        <p>Chungbuk National University, Cheongju, Republic of Korea</p>
+        <div class="social">
+          <a href="https://github.com/Jungoung" class="external">github.com/Jungoung</a>
+          <a href="https://scholar.google.com/citations?hl=en&amp;user=v_fX9sIAAAAJ" class="external">Google Scholar</a>
+        </div>
+      </div>
+    </section>
+    <footer><span>Jungoung Kim</span><a href="#home"><span>Back to top</span><img src="assets/arrow-up.svg" alt=""></a></footer>
+  </div>
+</main>
+<dialog>
+  <form method="dialog"><button aria-label="Close">×</button></form>
+  <h2>BibTeX</h2>
+  <pre></pre>
+  <button id="copyBib">Copy citation</button>
+</dialog>
+</body>
+</html>
