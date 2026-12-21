@@ -237,10 +237,16 @@ function cityRenderer(canvas){
 
 // Only one frame is in flight at a time. No stale frames pile up while scrolling.
 if(typeof document==="undefined"){
-  let render;
+  let surface,render,mobile;
   self.onmessage=({data})=>{
-    if(data.canvas)render=cityRenderer(data.canvas);
+    if(data.canvas)surface=data.canvas;
     else{
+      // Load only on narrow screens. Release the old point buffer on rotation.
+      if(mobile!==data.small){
+        mobile=data.small;
+        if(mobile && typeof mobileRenderer==="undefined")importScripts("mobile-city.js");
+        render=mobile?mobileRenderer(surface):cityRenderer(surface);
+      }
       render(data);
       self.postMessage(null);
     }

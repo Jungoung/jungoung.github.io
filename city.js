@@ -1,7 +1,7 @@
 // UI and camera state stay on the main thread. The worker builds and
 // draws the city, with a synchronous fallback for local files and older browsers.
 (() => {
-  let canvas=$("canvas"),worker,draw,busy=false;
+  let canvas=$("canvas"),worker,draw,busy=false,localMobile,loadFailed=false;
   const art=$(".art"),opening=$(".opening");
   const {min,max,abs}=Math;
   const clamp=x=>min(1,max(0,x));
@@ -33,7 +33,6 @@
     const replacement=canvas.cloneNode(false);
     canvas.replaceWith(replacement);
     canvas=replacement;
-    draw=cityRenderer(canvas);
     refresh();
   }
   if(location.protocol!=="file:" && canvas.transferControlToOffscreen && window.Worker){
@@ -44,7 +43,25 @@
       const surface=canvas.transferControlToOffscreen();
       worker.postMessage({canvas:surface},[surface]);
     }catch{fallback();}
-  }else draw=cityRenderer(canvas);
+  }
+  // Local files and browsers without OffscreenCanvas use the same two scenes.
+  function localDraw(state){
+    const mobile=state.small && !loadFailed;
+    if(mobile && typeof mobileRenderer==="undefined"){
+      const script=document.createElement("script");
+      busy=true;
+      script.src="mobile-city.js";
+      script.onload=()=>{busy=false;refresh();};
+      script.onerror=()=>{busy=false;loadFailed=true;refresh();};
+      document.head.append(script);
+      return;
+    }
+    if(localMobile!==mobile){
+      localMobile=mobile;
+      draw=mobile?mobileRenderer(canvas):cityRenderer(canvas);
+    }
+    draw(state);
+  }
   resize();
   new ResizeObserver(resize).observe(art);
   new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;visibility();}).observe(art);
@@ -103,7 +120,7 @@
       busy=true;
       worker.postMessage(state);
     }else{
-      draw(state);
+      localDraw(state);
       if(playing)schedule();
     }
   }
