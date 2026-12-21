@@ -60,7 +60,7 @@ article h3{font-size:clamp(26px,2.28vw,38px);line-height:1.2;letter-spacing:-.03
 .external::after{content:"";background:url(assets/arrow-up-right.svg) center/contain;width:16px;height:16px}
 .record section{border-top:1px solid var(--line);display:grid;grid-template-columns:33% 1fr;padding:55px 0 65px;gap:2%}
 .record h2{font-size:clamp(30px,2.55vw,42px)}
-.interests{max-width:33em;text-wrap:balance}
+.interests{list-style:none;margin:0;padding:0;display:grid;gap:6px;text-wrap:balance}
 .entry{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:baseline}
 .entry h3,.address{font-size:clamp(25px,2.25vw,38px)}
 .entry>span,footer{color:var(--soft);font-size:14px}
