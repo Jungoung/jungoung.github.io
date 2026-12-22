@@ -80,17 +80,20 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.54;
 @media(max-width:760px){
   .wrap{width:88%}header{height:69px;font-size:13px;gap:17px}.mark{font-size:27px}
   nav{gap:16px;margin:0}
-  :root{--skyline:clamp(86px,min(54vw,24svh),215px);scroll-padding-top:var(--skyline)}
-  /* One sticky canvas spans the introduction and the entire publication record. */
-  main{margin-top:-69px;display:flex;flex-direction:column;isolation:isolate}
+  :root{--skyline:clamp(86px,min(54vw,24svh),215px);scroll-padding-top:0;scroll-padding-bottom:var(--skyline)}
+  main{margin-top:-69px;display:flex;flex-direction:column;isolation:isolate;padding-bottom:var(--skyline)}
   .opening{display:contents;--artH:clamp(300px,min(97vw,49svh),490px)}
   .intro{order:-1;margin-top:0;padding:96px 0 0;min-height:0}
   .lead,.affiliation,#papers>*{width:100%;max-width:none}
   h1{font-size:clamp(46px,13.4vw,78px)}
   .field{font-size:24px;margin:6px 0 20px}.lead,.interests{font-size:21px}
   .affiliation{font-size:15px;margin:15px 0 21px}
-  .art{top:calc(var(--skyline) - var(--artH));z-index:1;background:var(--paper);pointer-events:auto}
-  .art::after{content:"";position:absolute;inset:100% 0 auto;height:14px;background:linear-gradient(var(--paper),transparent);pointer-events:none}
+  .art{position:relative;z-index:1;pointer-events:auto}
+  /* Keep Papers in place when its preceding illustration leaves the flow. */
+  .art.docked ~ #papers{margin-top:var(--artH)}
+  .art.docked{position:fixed;inset:auto 0 0;height:var(--skyline);overflow:hidden;background:var(--paper);mask-image:linear-gradient(transparent,#000 12%)}
+  .art.docked canvas{position:absolute;bottom:0;height:var(--artH)}
+  .art.docked #motion{bottom:max(5px,env(safe-area-inset-bottom))}
   canvas{mask-image:linear-gradient(0deg,transparent,#000 min(18%,7svh),#000 77%,transparent 99%)}
   #motion{right:4%;bottom:1%;background:var(--paper);border-radius:50%}
   #papers{padding:40px 0;min-height:auto}#papers h2{margin-bottom:22px}
@@ -98,6 +101,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.54;
   .entry{display:block}.entry>span{display:block;margin:6px 0 11px}
   .address{font-size:clamp(21px,5.6vw,28px);gap:3px}
   .record section p:not(.interests){font-size:15px}footer{font-size:12px}
+}
+@media(max-width:760px) and (prefers-reduced-motion:no-preference){
+  .art.docked{animation:reveal-skyline .28s ease-out}
+  @keyframes reveal-skyline{from{opacity:0;transform:translateY(12px)}}
 }
 @media(max-width:530px){
   .field{margin-bottom:14px;font-size:21px}.lead{font-size:20px;line-height:1.3}.affiliation{margin:11px 0 15px;line-height:1.48;font-size:14px}

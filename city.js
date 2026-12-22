@@ -2,11 +2,11 @@
 // draws the city, with a synchronous fallback for local files and older browsers.
 (() => {
   let canvas=$("canvas"),worker,draw,busy=false,localMobile,loadFailed=false;
-  const art=$(".art"),opening=$(".opening");
+  const art=$(".art"),opening=$(".opening"),papers=$("#papers");
   const {min,max,abs}=Math;
   const clamp=x=>min(1,max(0,x));
   let w,h,compact,ratio,progress=0;
-  let travel=0,crop=0;
+  let docked=false,crop=0;
   let mx=0,my=0,tx=0,ty=0,sec=0,prev=0,dirty=true,inView=false;
   let pending=0;
   function schedule(){
@@ -19,14 +19,16 @@
       pending=0;
     }else refresh();
   }
-  // CSS pins the last part of the illustration. Reframe that visible part
-  // without resizing the canvas or allocating new buffers during a scroll.
-  function updateCrop(){
-    const offset=compact?Math.round(max(0,-art.getBoundingClientRect().top)*ratio):0;
-    const next=offset>=travel-1?travel:offset;
-    if(next===crop)return;
-    crop=next;
-    if(!playing)refresh();
+  // Reuse the full-size canvas when the opening scrolls away. Only the
+  // bottom strip is painted while reading the mobile publication list.
+  function updateDock(resized=false){
+    const next=compact && papers.getBoundingClientRect().top<=32;
+    if(next===docked && !resized)return;
+    if(compact && docked && !next && !playing)progress=0;
+    docked=next;
+    art.classList.toggle("docked",docked);
+    crop=docked?max(0,h-Math.round(art.getBoundingClientRect().height*ratio)):0;
+    refresh();
   }
   function resize(){
     const bounds=canvas.getBoundingClientRect();
@@ -35,9 +37,7 @@
     ratio=min(1.65,1850/bounds.width,max(devicePixelRatio,1.25));
     w=Math.round(bounds.width*ratio);
     h=Math.round(bounds.height*ratio);
-    travel=compact?max(1,Math.round(-parseFloat(getComputedStyle(art).top)*ratio)):0;
-    updateCrop();
-    refresh();
+    updateDock(true);
   }
   function fallback(){
     if(worker)worker.terminate();
@@ -106,7 +106,7 @@
   }
   addEventListener('scroll',()=>{
     preview='';
-    if(compact)updateCrop();
+    if(compact)updateDock();
     if(chosen && Math.abs(scrollY-selectedAt)>60)choose('');
   },{passive:true});
   addEventListener('keydown',e=>{if(e.key==='Escape'){preview='';choose('');}});
@@ -116,8 +116,7 @@
   function loop(now){
     pending=0;
     if(!inView || document.hidden)return;
-    const dock=compact?clamp(crop/travel):0;
-    const interval=1000/(compact?(dock===1?15:24):30);
+    const interval=1000/(compact?(docked?15:24):30);
     if(!dirty && now-prev<interval-.8){schedule();return;}
     const focus=chosen || preview;
     if(playing){
@@ -125,7 +124,7 @@
       mx+=(tx-mx)*.08;my+=(ty-my)*.08;
       let target;
       if(compact){
-        target=crop?1:clamp(1-art.getBoundingClientRect().top/art.offsetHeight);
+        target=docked?1:clamp(1-art.getBoundingClientRect().top/art.offsetHeight);
       }else{
         const bounds=opening.getBoundingClientRect();
         target=clamp(-bounds.top/max(1,bounds.height-art.offsetHeight));
@@ -138,8 +137,8 @@
     const state={w,h,small:compact,ratio,sec,mx,my,progress,dark};
     if(compact){
       state.crop=crop;
-      state.dock=dock;
-      state.progress=progress*(1-dock)+.1*dock;
+      state.dock=docked?1:0;
+      if(docked)state.progress=.1;
     }
     if(worker){
       busy=true;
