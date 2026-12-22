@@ -6,7 +6,7 @@
   const {min,max,abs}=Math;
   const clamp=x=>min(1,max(0,x));
   let w,h,compact,ratio,progress=0;
-  let docked=false,crop=0;
+  let dock=0,skylineHeight=0,scrollRange=1,shownTrim=0;
   let mx=0,my=0,tx=0,ty=0,sec=0,prev=0,dirty=true,inView=false;
   let pending=0;
   function schedule(){
@@ -19,24 +19,34 @@
       pending=0;
     }else refresh();
   }
-  // Reuse the full-size canvas when the opening scrolls away. Only the
-  // bottom strip is painted while reading the mobile publication list.
+  // The bottom edge stays put. Use the same curve for the visible area,
+  // camera and scale, in both scroll directions, without resizing the buffer.
   function updateDock(resized=false){
-    const next=compact && papers.getBoundingClientRect().top<=32;
-    if(next===docked && !resized)return;
-    if(compact && docked && !next && !playing)progress=0;
-    docked=next;
-    art.classList.toggle("docked",docked);
-    crop=docked?max(0,h-Math.round(art.getBoundingClientRect().height*ratio)):0;
-    refresh();
+    const top=compact?papers.getBoundingClientRect().top:scrollRange;
+    const t=top<=.5?1:clamp(1-top/scrollRange);
+    const next=t*t*(3-2*t);
+    if(next===dock && !resized)return;
+    dock=next;
+    if(resized || !playing)refresh();
+  }
+  // Apply the clip for the finished frame, even if scrolling has moved on.
+  function showFrame(trim){
+    if(trim===shownTrim || trim==null)return;
+    shownTrim=trim;
+    if(trim)art.style.setProperty('--trim',trim+'px');
+    else art.style.removeProperty('--trim');
   }
   function resize(){
     const bounds=canvas.getBoundingClientRect();
     if(!bounds.width || !bounds.height)return;
-    compact=innerWidth<=760;
+    compact=matchMedia('(max-width:760px)').matches;
     ratio=min(1.65,1850/bounds.width,max(devicePixelRatio,1.25));
     w=Math.round(bounds.width*ratio);
     h=Math.round(bounds.height*ratio);
+    if(compact){
+      scrollRange=max(1,innerHeight-bounds.height);
+      skylineHeight=Math.round(parseFloat(getComputedStyle(root).scrollPaddingBottom)*ratio);
+    }else showFrame(0);
     updateDock(true);
   }
   function fallback(){
@@ -49,9 +59,13 @@
   }
   if(location.protocol!=="file:" && canvas.transferControlToOffscreen && window.Worker){
     try{
-      worker=new Worker("city-render.js?v=skyline2");
+      worker=new Worker("city-render.js?v=skyline4");
       worker.onerror=fallback;
-      worker.onmessage=()=>{busy=false;if(playing || dirty)schedule();};
+      worker.onmessage=({data})=>{
+        if(compact)showFrame(data);
+        busy=false;
+        if(playing || dirty)schedule();
+      };
       const surface=canvas.transferControlToOffscreen();
       worker.postMessage({canvas:surface},[surface]);
     }catch{fallback();}
@@ -62,7 +76,7 @@
     if(mobile && typeof mobileRenderer==="undefined"){
       const script=document.createElement("script");
       busy=true;
-      script.src="mobile-city.js?v=skyline2";
+      script.src="mobile-city.js?v=skyline4";
       script.onload=()=>{busy=false;refresh();};
       script.onerror=()=>{busy=false;loadFailed=true;refresh();};
       document.head.append(script);
@@ -73,6 +87,7 @@
       draw=mobile?mobileRenderer(canvas):cityRenderer(canvas);
     }
     draw(state);
+    if(state.small)showFrame(state.crop/state.ratio);
   }
   resize();
   new ResizeObserver(resize).observe(art);
@@ -116,16 +131,14 @@
   function loop(now){
     pending=0;
     if(!inView || document.hidden)return;
-    const interval=1000/(compact?(docked?15:24):30);
+    const interval=1000/(compact?(dock===1?15:24):30);
     if(!dirty && now-prev<interval-.8){schedule();return;}
     const focus=chosen || preview;
     if(playing){
       sec+=min(.08,(now-prev)*.001);
       mx+=(tx-mx)*.08;my+=(ty-my)*.08;
-      let target;
-      if(compact){
-        target=docked?1:clamp(1-art.getBoundingClientRect().top/art.offsetHeight);
-      }else{
+      let target=0;
+      if(!compact){
         const bounds=opening.getBoundingClientRect();
         target=clamp(-bounds.top/max(1,bounds.height-art.offsetHeight));
       }
@@ -136,9 +149,10 @@
     prev=now;dirty=false;
     const state={w,h,small:compact,ratio,sec,mx,my,progress,dark};
     if(compact){
-      state.crop=crop;
-      state.dock=docked?1:0;
-      if(docked)state.progress=.1;
+      state.crop=Math.round((h-skylineHeight)*dock);
+      state.skylineHeight=skylineHeight;
+      state.dock=dock;
+      state.progress=progress*(1-dock)+.1*dock;
     }
     if(worker){
       busy=true;

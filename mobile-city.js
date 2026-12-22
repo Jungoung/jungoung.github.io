@@ -267,7 +267,7 @@ function mobileRenderer(canvas){
       x+=1/(k*ca);
     }
   }
-  return function render({w,h,sec,progress,mx,my,dark,ratio,crop=0,dock=0}){
+  return function render({w,h,sec,progress,mx,my,dark,ratio,crop=0,dock=0,skylineHeight=h-crop}){
     if(w!==W || h!==H){
       W=canvas.width=w;H=canvas.height=h;
       img=ctx.createImageData(w,h);pixels=new Uint32Array(img.data.buffer);
@@ -278,7 +278,8 @@ function mobileRenderer(canvas){
     const pitch=.365+.012*sin(sec*.25)+.017*my+1.005*p;
     ca=cos(yaw);sa=sin(yaw);ct=cos(pitch);st=sin(pitch);
     const visible=h-crop;
-    k=min(w/99,h/90,visible/64)*(1+.012*sin(sec*.24)+.07*p);
+    const fullScale=min(w/99,h/90),smallScale=min(fullScale,skylineHeight/64);
+    k=(fullScale+(smallScale-fullScale)*dock)*(1+.012*sin(sec*.24)+.07*p);
     ox=w*.5+k*(.9*sin(sec*.17)+p*3);
     oy=crop+visible*(.587-.19*p+.14*dock)+k*.5*sin(sec*.28);
     scan=((sec*9+17)%144-72)*192;
