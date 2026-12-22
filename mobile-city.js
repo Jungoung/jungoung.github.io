@@ -267,22 +267,23 @@ function mobileRenderer(canvas){
       x+=1/(k*ca);
     }
   }
-  return function render({w,h,sec,progress,mx,my,dark,ratio,crop=0,dock=0,skylineHeight=h-crop,flyover=0,orbit=0}){
+  return function render({w,h,sec,progress,dark,ratio,crop=0,dock=0,skylineHeight=h-crop,flyover=0,orbit=0}){
     if(w!==W || h!==H){
       W=canvas.width=w;H=canvas.height=h;
       img=ctx.createImageData(w,h);pixels=new Uint32Array(img.data.buffer);
     }
     const p=progress*progress*(3-2*progress);
     palette(dark,p);
-    const yaw=.29+.058*sin(sec*.18)+.026*mx+.22*p+.15*orbit;
-    const pitch=.365+.012*sin(sec*.25)+.017*my+1.005*p;
+    // Only water, the scan and traffic advance while the reader is still.
+    const yaw=.29+.22*p+.15*orbit;
+    const pitch=.365+1.005*p;
     ca=cos(yaw);sa=sin(yaw);ct=cos(pitch);st=sin(pitch);
     const visible=h-crop;
     const fullScale=min(w/99,h/90),smallScale=min(fullScale,skylineHeight/64);
-    k=(fullScale+(smallScale-fullScale)*dock)*(1+.012*sin(sec*.24)+.07*p);
+    k=(fullScale+(smallScale-fullScale)*dock)*(1+.07*p);
     // Follow the bridge inland so the street grid fills the overhead view.
-    ox=w*.5+k*(.9*sin(sec*.17)+p*3-4*orbit);
-    oy=crop+visible*(.587-.19*p+.14*dock+.15*flyover)+k*.5*sin(sec*.28);
+    ox=w*.5+k*(p*3-4*orbit);
+    oy=crop+visible*(.587-.19*p+.14*dock+.15*flyover);
     scan=((sec*9+17)%144-72)*192;
     pixels.fill(lut[0]);
     paintRiver(sec);
