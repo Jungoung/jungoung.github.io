@@ -6,6 +6,7 @@
   const {min,max,abs}=Math;
   const clamp=x=>min(1,max(0,x));
   let w,h,compact,ratio,progress=0;
+  let travel=0,crop=0;
   let mx=0,my=0,tx=0,ty=0,sec=0,prev=0,dirty=true,inView=false;
   let pending=0;
   function schedule(){
@@ -18,6 +19,15 @@
       pending=0;
     }else refresh();
   }
+  // CSS pins the last part of the illustration. Reframe that visible part
+  // without resizing the canvas or allocating new buffers during a scroll.
+  function updateCrop(){
+    const offset=compact?Math.round(max(0,-art.getBoundingClientRect().top)*ratio):0;
+    const next=offset>=travel-1?travel:offset;
+    if(next===crop)return;
+    crop=next;
+    if(!playing)refresh();
+  }
   function resize(){
     const bounds=canvas.getBoundingClientRect();
     if(!bounds.width || !bounds.height)return;
@@ -25,6 +35,8 @@
     ratio=min(1.65,1850/bounds.width,max(devicePixelRatio,1.25));
     w=Math.round(bounds.width*ratio);
     h=Math.round(bounds.height*ratio);
+    travel=compact?max(1,Math.round(-parseFloat(getComputedStyle(art).top)*ratio)):0;
+    updateCrop();
     refresh();
   }
   function fallback(){
@@ -37,7 +49,7 @@
   }
   if(location.protocol!=="file:" && canvas.transferControlToOffscreen && window.Worker){
     try{
-      worker=new Worker("city-render.js");
+      worker=new Worker("city-render.js?v=skyline2");
       worker.onerror=fallback;
       worker.onmessage=()=>{busy=false;if(playing || dirty)schedule();};
       const surface=canvas.transferControlToOffscreen();
@@ -50,7 +62,7 @@
     if(mobile && typeof mobileRenderer==="undefined"){
       const script=document.createElement("script");
       busy=true;
-      script.src="mobile-city.js";
+      script.src="mobile-city.js?v=skyline2";
       script.onload=()=>{busy=false;refresh();};
       script.onerror=()=>{busy=false;loadFailed=true;refresh();};
       document.head.append(script);
@@ -64,6 +76,8 @@
   }
   resize();
   new ResizeObserver(resize).observe(art);
+  // The pinned height can change even if the full canvas stays the same size.
+  addEventListener('resize',()=>{if(compact)resize();});
   new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;visibility();}).observe(art);
   document.addEventListener('visibilitychange',visibility);
   $('#motion').addEventListener('click',refresh);
@@ -92,6 +106,7 @@
   }
   addEventListener('scroll',()=>{
     preview='';
+    if(compact)updateCrop();
     if(chosen && Math.abs(scrollY-selectedAt)>60)choose('');
   },{passive:true});
   addEventListener('keydown',e=>{if(e.key==='Escape'){preview='';choose('');}});
@@ -101,21 +116,31 @@
   function loop(now){
     pending=0;
     if(!inView || document.hidden)return;
-    const interval=compact?1000/24:1000/30;
+    const dock=compact?clamp(crop/travel):0;
+    const interval=1000/(compact?(dock===1?15:24):30);
     if(!dirty && now-prev<interval-.8){schedule();return;}
     const focus=chosen || preview;
     if(playing){
       sec+=min(.08,(now-prev)*.001);
       mx+=(tx-mx)*.08;my+=(ty-my)*.08;
-      const bounds=opening.getBoundingClientRect();
-      const end=compact?art.offsetHeight:bounds.height-art.offsetHeight;
-      const fraction=compact?art.offsetHeight-art.getBoundingClientRect().top:-bounds.top;
-      const target=focus==='overhead'?1:focus==='city'?.18:clamp(fraction/max(1,end));
+      let target;
+      if(compact){
+        target=crop?1:clamp(1-art.getBoundingClientRect().top/art.offsetHeight);
+      }else{
+        const bounds=opening.getBoundingClientRect();
+        target=clamp(-bounds.top/max(1,bounds.height-art.offsetHeight));
+      }
+      if(focus)target=focus==='overhead'?1:.18;
       progress+=(target-progress)*.095;
       if(abs(target-progress)<.0001)progress=target;
     }
     prev=now;dirty=false;
     const state={w,h,small:compact,ratio,sec,mx,my,progress,dark};
+    if(compact){
+      state.crop=crop;
+      state.dock=dock;
+      state.progress=progress*(1-dock)+.1*dock;
+    }
     if(worker){
       busy=true;
       worker.postMessage(state);

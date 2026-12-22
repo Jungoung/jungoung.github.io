@@ -244,7 +244,7 @@ if(typeof document==="undefined"){
       // Load only on narrow screens. Release the old point buffer on rotation.
       if(mobile!==data.small){
         mobile=data.small;
-        if(mobile && typeof mobileRenderer==="undefined")importScripts("mobile-city.js");
+        if(mobile && typeof mobileRenderer==="undefined")importScripts("mobile-city.js?v=skyline2");
         render=mobile?mobileRenderer(surface):cityRenderer(surface);
       }
       render(data);

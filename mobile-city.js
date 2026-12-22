@@ -267,7 +267,7 @@ function mobileRenderer(canvas){
       x+=1/(k*ca);
     }
   }
-  return function render({w,h,sec,progress,mx,my,dark,ratio}){
+  return function render({w,h,sec,progress,mx,my,dark,ratio,crop=0,dock=0}){
     if(w!==W || h!==H){
       W=canvas.width=w;H=canvas.height=h;
       img=ctx.createImageData(w,h);pixels=new Uint32Array(img.data.buffer);
@@ -277,9 +277,10 @@ function mobileRenderer(canvas){
     const yaw=.29+.058*sin(sec*.18)+.026*mx+.22*p;
     const pitch=.365+.012*sin(sec*.25)+.017*my+1.005*p;
     ca=cos(yaw);sa=sin(yaw);ct=cos(pitch);st=sin(pitch);
-    k=min(w/99,h/90)*(1+.012*sin(sec*.24)+.07*p);
+    const visible=h-crop;
+    k=min(w/99,h/90,visible/64)*(1+.012*sin(sec*.24)+.07*p);
     ox=w*.5+k*(.9*sin(sec*.17)+p*3);
-    oy=h*(.587-.19*p)+k*.5*sin(sec*.28);
+    oy=crop+visible*(.587-.19*p+.14*dock)+k*.5*sin(sec*.28);
     scan=((sec*9+17)%144-72)*192;
     pixels.fill(lut[0]);
     paintRiver(sec);
@@ -318,7 +319,7 @@ function mobileRenderer(canvas){
       }
     }
     scatter(bridge,used,1,false);
-    ctx.putImageData(img,0,0);
+    ctx.putImageData(img,0,0,0,crop,w,visible);
     ctx.fillStyle=dark?"#ffe3aa":"#ed582c";
     for(let j=0;j<10;j++){
       const side=j%2?1:-1,t=.5+side*((sec*.065+j*.17)%1-.5);
