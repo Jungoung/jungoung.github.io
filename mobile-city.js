@@ -211,20 +211,22 @@ function mobileRenderer(canvas){
       }
     }
   }
-  let k,ca,sa,st,ct,ox,oy,scan;
+  let k,ca,sa,st,ct,ox,oy,scan,clipY,facadeWeight;
   function scatter(start,end,bold,swath){
     const sc=k/192,xx=sc*ca,xy=sc*sa,yx=xy*st,yy=xx*st,yz=sc*ct;
-    const out=pixels,points=samples,cx=ox,cy=oy,width=W,height=H;
+    const out=pixels,points=samples,cx=ox,cy=oy,width=W,height=H,top=clipY;
     for(let j=start;j<end;j+=4){
       const x=points[j],y=points[j+1],z=points[j+2];
       const u=floor(cx+x*xx-y*xy),v=floor(cy+x*yx+y*yy-z*yz);
-      if(u<0||u>=width-1||v<0||v>=height-1)continue;
+      if(u<0||u>=width-1||v<top||v>=height-1)continue;
       const at=u+width*v;
       const ink=swath && abs(x+.2*y-scan)<68?743:points[j+3];
       out[at]=lut[ink];
       if(bold){
         out[at+1]=edges[ink];
-        if(bold===2)out[at+width]=edges[ink];
+        // Stagger vertical coverage across samples instead of switching
+        // the weight of every facade at the same zoom threshold.
+        if(bold>1 && ((j>>2)&63)<bold-1)out[at+width]=edges[ink];
       }
     }
   }
@@ -235,7 +237,7 @@ function mobileRenderer(canvas){
     if(left>=W||right<=0)return;
     const y=oy+k*(((b.x-b.w/2)*sa+(b.y+b.d/2)*ca)*st-b.top*ct);
     const rise=st*sa/ca,fall=st*ca/sa,height=k*ct*(b.top-b.base);
-    if(y-depth*fall>H || y+width*rise+height<0)return;
+    if(y-depth*fall>H || y+width*rise+height<clipY)return;
     const light=b.brightness*255,offset=b.mat*256;
     const front=lut[offset+floor(light*.27)],side=lut[offset+floor(light*.56)];
     const lid=lut[offset+floor(light*.12)];
@@ -243,12 +245,12 @@ function mobileRenderer(canvas){
       const q=u-left;
       const top=y-min(q,depth)*fall+max(0,q-depth)*rise;
       const seam=y+min(q,width)*rise-max(0,q-width)*fall;
-      const a=max(0,floor(top)),b=min(H,max(0,floor(seam))),c=min(H,ceil(seam+height));
+      const a=max(clipY,floor(top)),b=min(H,max(clipY,floor(seam))),c=min(H,ceil(seam+height));
       const paint=q<width?front:side;
       for(let row=a;row<b;row++)pixels[row*W+u]=lid;
       for(let row=b;row<c;row++)pixels[row*W+u]=paint;
     }
-    scatter(b.start,b.end,k>=5.2?2:1,true);
+    scatter(b.start,b.end,facadeWeight,true);
   }
   function paintRiver(sec){
     // Step along the projected shore, so no per-pixel trigonometry is needed.
@@ -274,18 +276,22 @@ function mobileRenderer(canvas){
     }
     const p=progress*progress*(3-2*progress);
     palette(dark,p);
-    // Only water, the scan and traffic advance while the reader is still.
-    const yaw=.29+.22*p+.15*orbit;
-    const pitch=.365+1.005*p;
+    // Small, continuous parallax around the scroll-selected angle. Keep the
+    // horizon especially quiet next to text in the compact reading view.
+    const drift=(1-.42*dock)*(1-.22*p);
+    const yaw=.29+.22*p+.15*orbit+drift*.028*sin(sec*.31);
+    const pitch=.365+1.005*p+drift*.006*sin(sec*.23);
     ca=cos(yaw);sa=sin(yaw);ct=cos(pitch);st=sin(pitch);
     const visible=h-crop;
+    clipY=crop;
     const fullScale=min(w/99,h/90),smallScale=min(fullScale,skylineHeight/64);
     k=(fullScale+(smallScale-fullScale)*dock)*(1+.07*p);
+    facadeWeight=1+Math.round(64*min(1,max(0,(k-4.5)/1.4)));
     // Follow the bridge inland so the street grid fills the overhead view.
-    ox=w*.5+k*(p*3-4*orbit);
-    oy=crop+visible*(.587-.19*p+.14*dock+.15*flyover);
+    ox=w*.5+k*(p*3-4*orbit+drift*.48*sin(sec*.26));
+    oy=crop+visible*(.587-.19*p+.14*dock+.15*flyover)+k*drift*.18*sin(sec*.33);
     scan=((sec*9+17)%144-72)*192;
-    pixels.fill(lut[0]);
+    pixels.fill(lut[0],crop*w);
     paintRiver(sec);
     scatter(0,terrain,0,false);
     scatter(street,water,1,false);
@@ -297,8 +303,8 @@ function mobileRenderer(canvas){
       const u=ox+k*(b.x*ca-b.y*sa),v=oy+k*b.order*st;
       const span=min(5,b.top*.35)*k,half=b.w*k*.48;
       const reach=b.d*k*st*.6;
-      if(u+half<0 || u-half-span>W || v<0)continue;
-      for(let i=max(0,floor(v-reach));i<min(H,v+reach);i++){
+      if(u+half<0 || u-half-span>W || v+reach<clipY)continue;
+      for(let i=max(clipY,floor(v-reach));i<min(H,v+reach);i++){
         const x=u+(i-v)*.65;
         pixels.fill(lut[20+floor(b.brightness*30)],i*W+max(0,min(W,floor(x-half-span))),i*W+max(0,min(W,floor(x+half))));
       }

@@ -11,6 +11,19 @@
   const smooth=t=>t*t*(3-2*t);
   let mx=0,my=0,tx=0,ty=0,sec=0,prev=0,dirty=true,inView=false;
   let pending=0;
+  // Count the complete round trip, including the worker queue. A slow device
+  // stays on the lower rate until there is headroom for several frames.
+  let frameStart=null,cost=0,ceiling=30,activeUntil=0;
+  function finishMobileFrame(){
+    if(frameStart===null)return;
+    const ms=performance.now()-frameStart;
+    frameStart=null;
+    if(!compact || document.hidden || !inView)return;
+    cost=cost ? cost*.88+min(ms,50)*.12 : min(ms,30);
+    if(cost>22)ceiling=20;
+    else if(cost<9)ceiling=60;
+    else if((cost<16 && ceiling===20) || (cost>12 && ceiling===60))ceiling=30;
+  }
   function schedule(){
     if(inView && !document.hidden && !busy && !pending)pending=requestAnimationFrame(loop);
   }
@@ -19,6 +32,7 @@
     if(document.hidden || !inView){
       cancelAnimationFrame(pending);
       pending=0;
+      frameStart=null;
     }else refresh();
   }
   // Travel with the introduction, then settle behind the paper at full size.
@@ -37,10 +51,10 @@
       if(!reduced.matches){
         // Pitch is eased by the renderer. Arrive overhead at the Papers anchor.
         entry=clamp((travel-.26)/.74);
-        const approach=smooth(clamp((travel-.23)/.53));
-        const settle=smooth(clamp((travel-.71)/.29));
+        const approach=smooth(clamp((travel-.20)/.60));
+        const settle=smooth(clamp((travel-.64)/.36));
         offset=viewport*travel*(1-approach);
-        scale+=min(1,available/artHeight)*(.48*approach-.36*settle)*(1-next);
+        scale+=min(1,available/artHeight)*(.36*approach-.24*settle)*(1-next);
       }
     }
     if(offset!==rise){
@@ -54,8 +68,10 @@
     if(next===dock && entry===paperEntry && !resized)return;
     paperEntry=entry;
     dock=next;
-    // Keep scroll responsive even when the ambient animation is paused.
-    refresh();
+    // Don't bypass the frame budget on every touch event. Paused scenes
+    // still need a single fresh frame when the user changes viewpoint.
+    if(resized || !playing)refresh();
+    else activeUntil=performance.now()+160;
   }
   // Apply the clip for the finished frame, even if scrolling has moved on.
   function showFrame(trim){
@@ -78,7 +94,7 @@
   }
   function fallback(){
     if(worker)worker.terminate();
-    worker=null;busy=false;
+    worker=null;busy=false;frameStart=null;
     const replacement=canvas.cloneNode(false);
     canvas.replaceWith(replacement);
     canvas=replacement;
@@ -86,9 +102,10 @@
   }
   if(location.protocol!=="file:" && canvas.transferControlToOffscreen && window.Worker){
     try{
-      worker=new Worker("city-render.js?v=skyline7");
+      worker=new Worker("city-render.js?v=skyline8");
       worker.onerror=fallback;
       worker.onmessage=({data})=>{
+        finishMobileFrame();
         if(compact)showFrame(data);
         busy=false;
         if(playing || dirty)schedule();
@@ -103,7 +120,7 @@
     if(mobile && typeof mobileRenderer==="undefined"){
       const script=document.createElement("script");
       busy=true;
-      script.src="mobile-city.js?v=skyline7";
+      script.src="mobile-city.js?v=skyline8";
       script.onload=()=>{busy=false;refresh();};
       script.onerror=()=>{busy=false;loadFailed=true;refresh();};
       document.head.append(script);
@@ -113,7 +130,9 @@
       localMobile=mobile;
       draw=mobile?mobileRenderer(canvas):cityRenderer(canvas);
     }
+    if(state.small)frameStart=performance.now();
     draw(state);
+    finishMobileFrame();
     if(state.small)showFrame(state.crop/state.ratio);
   }
   resize();
@@ -158,7 +177,8 @@
   function loop(now){
     pending=0;
     if(!inView || document.hidden)return;
-    const interval=1000/(compact?(dock===1?15:24):30);
+    const rate=compact?min(ceiling,now<activeUntil?60:30):30;
+    const interval=1000/rate;
     if(!dirty && now-prev<interval-.8){schedule();return;}
     const focus=chosen || preview;
     if(playing){
@@ -171,7 +191,7 @@
         target=clamp(-bounds.top/max(1,bounds.height-art.offsetHeight));
       }
       if(focus)target=focus==='overhead'?1:.18;
-      progress+=(target-progress)*.095;
+      progress+=(target-progress)*(compact?1-Math.exp(-dt*2.5):.095);
       if(abs(target-progress)<.0001)progress=target;
     }
     prev=now;dirty=false;
@@ -188,6 +208,7 @@
     }
     if(worker){
       busy=true;
+      if(compact)frameStart=performance.now();
       worker.postMessage(state);
     }else{
       localDraw(state);
