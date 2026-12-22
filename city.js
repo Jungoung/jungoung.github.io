@@ -7,6 +7,7 @@
   const clamp=x=>min(1,max(0,x));
   let w,h,compact,ratio,progress=0;
   let dock=0,skylineHeight=0,shownTrim=0,rise=0,zoom=1;
+  let paperEntry=0,flightStart=null,altitude=0,orbit=0;
   const smooth=t=>t*t*(3-2*t);
   let mx=0,my=0,tx=0,ty=0,sec=0,prev=0,dirty=true,inView=false;
   let pending=0;
@@ -33,12 +34,17 @@
       const available=max(1,viewport-artHeight);
       const start=min(available,bottom-top);
       next=smooth(clamp((start-bottom)/(start*.92)));
+      paperEntry=smooth(clamp((travel-.30)/.48));
       if(!reduced.matches){
         const approach=smooth(clamp((travel-.23)/.53));
         const settle=smooth(clamp((travel-.71)/.29));
         offset=viewport*travel*(1-approach);
         scale+=min(1,available/artHeight)*(.48*approach-.36*settle)*(1-next);
       }
+    }else paperEntry=0;
+    if(!paperEntry || next===1 || reduced.matches){
+      flightStart=null;
+      altitude=orbit=0;
     }
     if(offset!==rise){
       rise=offset;
@@ -51,6 +57,18 @@
     if(next===dock && !resized)return;
     dock=next;
     if(resized || !playing)refresh();
+  }
+  // One pass per visit, including when the reader stops partway through
+  // Papers. The animation clock stops when paused or hidden.
+  function paperCamera(dt){
+    if(!paperEntry || dock===1 || reduced.matches)return;
+    if(flightStart===null && paperEntry>.5 && dock<.8)flightStart=sec;
+    const elapsed=flightStart===null?0:sec-flightStart;
+    const returnToRiver=smooth(clamp((elapsed-3.8)/3.6));
+    const target=1-returnToRiver;
+    altitude+=(target-altitude)*(1-Math.exp(-dt/.43));
+    if(!target && altitude<.0001)altitude=0;
+    orbit=2*smooth(clamp(elapsed/5))-1;
   }
   // Apply the clip for the finished frame, even if scrolling has moved on.
   function showFrame(trim){
@@ -81,7 +99,7 @@
   }
   if(location.protocol!=="file:" && canvas.transferControlToOffscreen && window.Worker){
     try{
-      worker=new Worker("city-render.js?v=skyline4");
+      worker=new Worker("city-render.js?v=skyline6");
       worker.onerror=fallback;
       worker.onmessage=({data})=>{
         if(compact)showFrame(data);
@@ -98,7 +116,7 @@
     if(mobile && typeof mobileRenderer==="undefined"){
       const script=document.createElement("script");
       busy=true;
-      script.src="mobile-city.js?v=skyline4";
+      script.src="mobile-city.js?v=skyline6";
       script.onload=()=>{busy=false;refresh();};
       script.onerror=()=>{busy=false;loadFailed=true;refresh();};
       document.head.append(script);
@@ -157,7 +175,9 @@
     if(!dirty && now-prev<interval-.8){schedule();return;}
     const focus=chosen || preview;
     if(playing){
-      sec+=min(.08,(now-prev)*.001);
+      const dt=min(.08,(now-prev)*.001);
+      sec+=dt;
+      if(compact)paperCamera(dt);
       mx+=(tx-mx)*.08;my+=(ty-my)*.08;
       let target=0;
       if(!compact){
@@ -174,7 +194,11 @@
       state.crop=Math.round((h-skylineHeight)*dock);
       state.skylineHeight=skylineHeight;
       state.dock=dock;
-      state.progress=progress*(1-dock)+.1*dock;
+      // Both edges of the section ease back to street level on fast swipes.
+      const flight=focus?0:altitude*paperEntry;
+      state.progress=max(progress,flight)*(1-dock)+.1*dock;
+      state.flyover=flight*(1-dock);
+      state.orbit=orbit*state.flyover;
     }
     if(worker){
       busy=true;
