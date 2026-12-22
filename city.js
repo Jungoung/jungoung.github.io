@@ -6,7 +6,8 @@
   const {min,max,abs}=Math;
   const clamp=x=>min(1,max(0,x));
   let w,h,compact,ratio,progress=0;
-  let dock=0,skylineHeight=0,scrollRange=1,shownTrim=0;
+  let dock=0,skylineHeight=0,shownTrim=0,rise=0,zoom=1;
+  const smooth=t=>t*t*(3-2*t);
   let mx=0,my=0,tx=0,ty=0,sec=0,prev=0,dirty=true,inView=false;
   let pending=0;
   function schedule(){
@@ -19,12 +20,34 @@
       pending=0;
     }else refresh();
   }
-  // The bottom edge stays put. Use the same curve for the visible area,
-  // camera and scale, in both scroll directions, without resizing the buffer.
+  // Travel with the introduction, then settle behind the paper at full size.
+  // Only the next section reduces the skyline to its reading height.
   function updateDock(resized=false){
-    const top=compact?papers.getBoundingClientRect().top:scrollRange;
-    const t=top<=.5?1:clamp(1-top/scrollRange);
-    const next=t*t*(3-2*t);
+    let next=0,offset=0,scale=1;
+    if(compact){
+      const {top,bottom}=papers.getBoundingClientRect();
+      const viewport=innerHeight;
+      const artHeight=h/ratio;
+      const travel=clamp(1-top/viewport);
+      // Research begins where it meets the full skyline, below the paper.
+      const available=max(1,viewport-artHeight);
+      const start=min(available,bottom-top);
+      next=smooth(clamp((start-bottom)/(start*.92)));
+      if(!reduced.matches){
+        const approach=smooth(clamp((travel-.23)/.53));
+        const settle=smooth(clamp((travel-.71)/.29));
+        offset=viewport*travel*(1-approach);
+        scale+=min(1,available/artHeight)*(.48*approach-.36*settle)*(1-next);
+      }
+    }
+    if(offset!==rise){
+      rise=offset;
+      art.style.setProperty('--rise',rise+'px');
+    }
+    if(scale!==zoom){
+      zoom=scale;
+      art.style.setProperty('--zoom',zoom);
+    }
     if(next===dock && !resized)return;
     dock=next;
     if(resized || !playing)refresh();
@@ -37,14 +60,13 @@
     else art.style.removeProperty('--trim');
   }
   function resize(){
-    const bounds=canvas.getBoundingClientRect();
+    const bounds=art.getBoundingClientRect();
     if(!bounds.width || !bounds.height)return;
     compact=matchMedia('(max-width:760px)').matches;
     ratio=min(1.65,1850/bounds.width,max(devicePixelRatio,1.25));
     w=Math.round(bounds.width*ratio);
     h=Math.round(bounds.height*ratio);
     if(compact){
-      scrollRange=max(1,innerHeight-bounds.height);
       skylineHeight=Math.round(parseFloat(getComputedStyle(root).scrollPaddingBottom)*ratio);
     }else showFrame(0);
     updateDock(true);
@@ -97,7 +119,7 @@
   document.addEventListener('visibilitychange',visibility);
   $('#motion').addEventListener('click',refresh);
   $('#theme').addEventListener('click',refresh);
-  reduced.addEventListener('change',refresh);
+  reduced.addEventListener('change',()=>updateDock(true));
   // Keep the drawing free of labels. The interests in the biography
   // briefly change the camera; normal scrolling takes over again.
   const topics=[...document.querySelectorAll('[data-view]')];

@@ -81,24 +81,33 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.54;
   .wrap{width:88%}header{height:69px;font-size:13px;gap:17px}.mark{font-size:27px}
   nav{gap:16px;margin:0}
   :root{--skyline:clamp(86px,min(54vw,24svh),215px);scroll-padding-top:0;scroll-padding-bottom:var(--skyline)}
-  main{margin-top:-69px;display:flex;flex-direction:column;isolation:isolate;padding-bottom:var(--skyline)}
+  main{margin-top:-69px;display:flex;flex-direction:column;isolation:isolate;overflow-x:clip}
+  .record{padding-bottom:var(--skyline)}
   .opening{display:contents;--artH:min(60svh,clamp(300px,min(97vw,49svh),490px))}
   .intro{order:-1;margin-top:0;padding:96px 0 0;min-height:calc(100svh - var(--artH))}
   .lead,.affiliation,#papers>*{width:100%;max-width:none}
   h1{font-size:clamp(46px,13.4vw,78px)}
   .field{font-size:24px;margin:6px 0 20px}.lead,.interests{font-size:21px}
   .affiliation{font-size:15px;margin:15px 0 21px}
-  /* The same canvas stays at the lower edge. The clipped area releases
-     both the text and its touch targets as Papers scrolls up behind it. */
+  /* Leave one full illustration between the introduction and Papers.
+     The drawing moves independently of its controls. */
   .art{
-    --trim:0px;top:calc(100dvh - var(--artH));margin-bottom:calc(-1 * var(--artH));
-    z-index:1;pointer-events:auto;background:var(--paper);
-    clip-path:inset(var(--trim) 0 0);
-    mask-image:linear-gradient(transparent var(--trim),#000 calc(var(--trim) + 18px))
+    --trim:0px;--rise:0px;top:calc(100dvh - var(--artH));z-index:1;
   }
-  canvas{mask-image:linear-gradient(0deg,transparent,#000 min(18%,7svh),#000 77%,transparent 99%)}
+  .art::before{content:"";position:absolute;inset:var(--trim) 0 0;background:linear-gradient(transparent,var(--paper) 18px);pointer-events:auto}
+  canvas{
+    transform-origin:50% 100%;transform:translate3d(0,calc(-1 * var(--rise)),0) scale(var(--zoom,1));
+    mask-image:linear-gradient(transparent var(--trim),#000 calc(var(--trim) + 18px)),linear-gradient(0deg,transparent,#000 min(18%,7svh),#000 77%,transparent 99%)
+  }
   #motion{right:4%;bottom:max(5px,env(safe-area-inset-bottom));background:var(--paper);border-radius:50%}
-  #papers{padding:40px 0;min-height:auto}#papers h2{margin-bottom:22px}
+  #papers{z-index:2;justify-content:flex-start;min-height:calc(100svh - var(--artH));padding:clamp(36px,7svh,74px) 0 0}
+  #papers h2{margin-bottom:22px}
+  #list{position:relative}
+  #list::before{
+    content:"";position:absolute;inset:-112px -6.82% -22px;z-index:-1;pointer-events:none;opacity:.72;
+    background:linear-gradient(transparent,var(--paper) 54px,var(--paper) calc(100% - 56px),transparent)
+  }
+  #papers h2,#list article{text-shadow:0 0 4px var(--paper),0 0 9px var(--paper)}
   .record section{display:block;padding:37px 0 44px}.record h2{margin-bottom:23px}
   .entry{display:block}.entry>span{display:block;margin:6px 0 11px}
   .address{font-size:clamp(21px,5.6vw,28px);gap:3px}
